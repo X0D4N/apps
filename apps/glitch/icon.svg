@@ -1,14 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
-<circle cx="48" cy="48" r="42" fill="#141416"/>
-<g transform="translate(48 48) scale(1.25) translate(-48 -48)"><g fill="#fff">
-<rect x="23" y="35" width="50" height="22" rx="11"/>
-<rect x="26" y="48" width="13" height="17" rx="6.5" transform="rotate(14 32.5 56.5)"/>
-<rect x="57" y="48" width="13" height="17" rx="6.5" transform="rotate(-14 63.5 56.5)"/>
-</g>
-<g fill="#141416">
-<rect x="30" y="44.2" width="12" height="3.6" rx="0.8"/>
-<rect x="34.2" y="40" width="3.6" height="12" rx="0.8"/>
-<circle cx="58.5" cy="42.5" r="2.7"/>
-<circle cx="64" cy="48" r="2.7"/>
-</g>
-</g></svg>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8f3e9"/>
+      <stop offset="0.5" stop-color="#f1ebdd"/>
+      <stop offset="1" stop-color="#e6decb"/>
+    </linearGradient>
+    <radialGradient id="btnG" cx="0.35" cy="0.3" r="0.95">
+      <stop offset="0" stop-color="#ffa14d"/>
+      <stop offset="0.6" stop-color="#f87724"/>
+      <stop offset="1" stop-color="#ec6d16"/>
+    </radialGradient>
+    <clipPath id="scr">
+      <rect x="25.05" y="24.25" width="43.19" height="26.31" rx="3.5"/>
+    </clipPath>
+  </defs>
+
+  <!-- console body (transparent background everywhere outside it) -->
+  <rect x="16" y="16" width="64" height="64" rx="11" fill="url(#body)" stroke="#a89f8c" stroke-width="0.9"/>
+
+  <!-- screen bezel -->
+  <rect x="22.28" y="20.32" width="47.9" height="32.57" rx="6.3" fill="#161616"/>
+  <!-- screen: pale sky, wavy mid-orange, deep-orange front dune -->
+  <g clip-path="url(#scr)">
+    <rect x="25.05" y="24.25" width="43.19" height="26.31" fill="#ffaa43"/>
+    <path d="M 25.05 33.0 C 35 34.5, 40 37.2, 47.4 36.8 C 55 36.4, 58 32.5, 68.25 31.0 L 68.25 24.25 L 25.05 24.25 Z" fill="#fdd791"/>
+    <path d="M 25.05 48.0 C 34 47.2, 40 45.0, 47.4 44.3 C 55 43.6, 60 40.0, 68.25 38.7 L 68.25 50.56 L 25.05 50.56 Z" fill="#fb831d"/>
+  </g>
+
+  <!-- d-pad on its dish -->
+  <circle cx="30.14" cy="66.25" r="8.24" fill="#ece5d5" stroke="#b3aa96" stroke-width="0.8"/>
+  <g fill="#262626">
+    <rect x="27.88" y="59.57" width="4.51" height="13.35" rx="1.5"/>
+    <rect x="23.46" y="63.99" width="13.35" height="4.51" rx="1.5"/>
+  </g>
+
+  <!-- start / select pills -->
+  <rect x="40.15" y="71.66" width="5.1" height="1.77" rx="0.89" fill="#1c1c1c" transform="rotate(-60 42.7 72.54)"/>
+  <rect x="46.04" y="72.05" width="5.1" height="1.77" rx="0.89" fill="#1c1c1c" transform="rotate(-60 48.59 72.93)"/>
+
+  <!-- action buttons on their capsule -->
+  <rect x="50.29" y="55.85" width="22.5" height="10.6" rx="5.3" fill="#ece5d5" stroke="#b3aa96" stroke-width="0.8" transform="rotate(-31.4 61.54 61.15)"/>
+  <circle cx="65.08" cy="59.19" r="4.51" fill="url(#btnG)" stroke="#cf5a08" stroke-width="0.6"/>
+  <circle cx="63.68" cy="57.69" r="1" fill="#ffffff" opacity="0.45"/>
+  <circle cx="58.01" cy="63.5" r="4.51" fill="url(#btnG)" stroke="#cf5a08" stroke-width="0.6"/>
+  <circle cx="56.61" cy="62" r="1" fill="#ffffff" opacity="0.45"/>
+
+  <!-- speaker slits -->
+  <g stroke="#5f5f5f" stroke-width="0.85" stroke-linecap="round">
+    <line x1="68.2" y1="71.4" x2="70.1" y2="67.9"/>
+    <line x1="69.9" y1="71.4" x2="71.8" y2="67.9"/>
+    <line x1="71.6" y1="71.4" x2="73.5" y2="67.9"/>
+    <line x1="73.3" y1="71.4" x2="75.2" y2="67.9"/>
+    <line x1="75.0" y1="71.4" x2="76.9" y2="67.9"/>
+    <line x1="76.7" y1="71.4" x2="78.6" y2="67.9"/>
+  </g>
+</svg>
