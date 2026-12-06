@@ -26,6 +26,7 @@ pub const EV_TICK: u8 = 1; // light haptic click
 pub const EV_DONE: u8 = 2; // long buzz: run over
 pub const EV_DOUBLE: u8 = 4; // double click: good news
 pub const EV_DIRTY: u8 = 8; // draw again
+pub const EV_SAVE: u8 = 16; // write the scores, no haptic
 
 pub trait Game {
     fn new(seed: u32, best: u32) -> Self;

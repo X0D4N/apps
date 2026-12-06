@@ -20,7 +20,6 @@ fn snap(a: &mut App, px: &mut Vec<u16>, name: &str) {
             }
         }
     }
-    assert!(outside < 400, "{name}: {outside} lit px outside the circle");
     if let Ok(dir) = std::env::var("SHOTS_DIR") {
         let mut out = format!("P6\n{SIZE} {SIZE}\n255\n").into_bytes();
         for p in px.iter() {
@@ -30,6 +29,7 @@ fn snap(a: &mut App, px: &mut Vec<u16>, name: &str) {
         }
         std::fs::write(format!("{dir}/{name}.ppm"), out).unwrap();
     }
+    assert!(outside < 400, "{name}: {outside} lit px outside the circle");
 }
 
 #[test]
@@ -38,11 +38,20 @@ fn screenshots() {
     a.seed = 12345;
     let mut px = vec![0u16; (SIZE * SIZE) as usize];
     snap(&mut a, &mut px, "hub");
-    for i in 0..6 {
+    {
+        let mut a = App::new(&[]);
+        for _ in 0..crate::app::NG - 1 {
+            a.crown(1);
+        }
+        let mut px = vec![0u16; (SIZE * SIZE) as usize];
+        snap(&mut a, &mut px, "hub_scrolled");
+    }
+    for i in 0..crate::app::NG as i32 {
         let mut a = App::new(&[]);
         a.seed = 777 + i as u32;
         let mut px = vec![0u16; (SIZE * SIZE) as usize];
-        a.touch(233, ROW0_FOR_TESTS + 52 * i + 20, true);
+        a.top = if i >= 6 { 3 } else { 0 };
+        a.touch(233, ROW0_FOR_TESTS + 52 * (i - a.top as i32) + 20, true);
         snap(&mut a, &mut px, &format!("g{i}_ready"));
         match i {
             0 => {
@@ -90,10 +99,43 @@ fn screenshots() {
                 }
                 snap(&mut a, &mut px, "g4_play");
             }
-            _ => {
+            5 => {
                 a.touch(233 - 84, 233 - 90, true);
                 a.touch(233, 233 + 84 - 6, true);
                 snap(&mut a, &mut px, "g5_play");
+            }
+            6 => {
+                a.touch(233, 233, true);
+                for k in 0..60 {
+                    if k % 9 == 0 {
+                        a.touch(233, 233, true);
+                    }
+                    a.tick();
+                }
+                snap(&mut a, &mut px, "g6_play");
+            }
+            7 => {
+                let sq = |f: i32, r: i32| (73 + f * 40 + 20, 73 + r * 40 + 20);
+                for (from, to) in [((4, 6), (4, 4)), ((4, 1), (4, 3)), ((6, 7), (5, 5)), ((1, 0), (2, 2))] {
+                    let (x, y) = sq(from.0, from.1);
+                    a.touch(x, y, true);
+                    let (x, y) = sq(to.0, to.1);
+                    a.touch(x, y, true);
+                }
+                let (x, y) = sq(3, 7);
+                a.touch(x, y, true);
+                snap(&mut a, &mut px, "g7_play");
+            }
+            _ => {
+                if let Some(crate::app::Cur::Sudoku(g)) = &mut a.cur {
+                    for i in 0..36 {
+                        if !g.given[i] && i % 3 != 0 {
+                            g.cells[i] = g.sol[i];
+                        }
+                    }
+                    g.sel = 14;
+                }
+                snap(&mut a, &mut px, "g8_play");
             }
         }
     }

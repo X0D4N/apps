@@ -1,7 +1,10 @@
 // The hub: a list of games, one tap to start, back (crown press / right swipe) to return. Pure logic over a
 // `Surface`, so the host tests drive it exactly as the device loop does.
 
+use crate::chess::Chess;
 use crate::dino::Dino;
+use crate::flappy::Flappy;
+use crate::sudoku::Sudoku;
 use crate::g2048::G2048;
 use crate::bottle::Bottle;
 use crate::dice::Dice;
@@ -12,7 +15,13 @@ use cmf_wp2_ui::haptic::{DONE, DOUBLE, Pattern, TICK};
 use cmf_wp2_ui::text::chars;
 use cmf_wp2_ui::Surface;
 
-pub const NAMES: [&str; 6] = ["DINO RUN", "SNAKE", "BOTTLE", "DICE", "2048", "TIC TAC TOE"];
+pub const NG: usize = 9;
+pub const NAMES: [&str; NG] = ["DINO RUN", "SNAKE", "BOTTLE", "DICE", "2048", "TIC TAC TOE", "FLAPPY DUCK", "CHESS", "SUDOKU"];
+const VISIBLE: usize = 6;
+/// Hub rows: the games (haptics are fixed at NORMAL by the user's decision, no setting row).
+const NR: usize = NG;
+/// Haptic strength levels (percent of each pattern's duty, clamped to 100%): off, weak, normal, strong.
+pub const HAP_PCT: [u32; 4] = [0, 55, 100, 170];
 const MAGIC: u8 = 0x47;
 const ROW0: i32 = 96;
 #[cfg(test)]
@@ -26,6 +35,9 @@ pub enum Cur {
     Dice(Dice),
     G2048(G2048),
     Ttt(Ttt),
+    Flappy(Flappy),
+    Chess(Chess),
+    Sudoku(Sudoku),
 }
 
 macro_rules! each {
@@ -37,6 +49,9 @@ macro_rules! each {
             Cur::Dice($g) => $e,
             Cur::G2048($g) => $e,
             Cur::Ttt($g) => $e,
+            Cur::Flappy($g) => $e,
+            Cur::Chess($g) => $e,
+            Cur::Sudoku($g) => $e,
         }
     };
 }
@@ -53,7 +68,9 @@ pub struct App {
     pub cur: Option<Cur>,
     pub idx: usize,
     pub sel: usize,
-    pub best: [u32; 6],
+    pub best: [u32; NG],
+    pub top: usize,
+    pub hap: u8,
     pub seed: u32,
     need_full: bool,
 }
@@ -69,7 +86,7 @@ fn out(ev: u8) -> Out {
         } else {
             None
         },
-        save: ev & EV_DONE != 0,
+        save: ev & (EV_DONE | EV_SAVE) != 0,
         exit: false,
         redraw: ev & EV_DIRTY != 0,
     }
@@ -77,19 +94,24 @@ fn out(ev: u8) -> Out {
 
 impl App {
     pub fn new(blob: &[u8]) -> App {
-        let mut best = [0u32; 6];
+        let mut best = [0u32; NG];
         if blob.len() >= 25 && blob[0] == MAGIC {
-            for i in 0..6 {
-                best[i] = u32::from_le_bytes([blob[1 + i * 4], blob[2 + i * 4], blob[3 + i * 4], blob[4 + i * 4]]);
+            // an older save holds only the first six games; the rest stay 0
+            for i in 0..NG {
+                if blob.len() >= 5 + i * 4 {
+                    best[i] = u32::from_le_bytes([blob[1 + i * 4], blob[2 + i * 4], blob[3 + i * 4], blob[4 + i * 4]]);
+                }
             }
         }
-        App { cur: None, idx: 0, sel: 0, best, seed: 1, need_full: true }
+        let hap = 2; // fixed at NORMAL
+        App { cur: None, idx: 0, sel: 0, top: 0, hap, best, seed: 1, need_full: true }
     }
 
-    pub fn blob(&self) -> [u8; 25] {
-        let mut b = [0u8; 25];
+    pub fn blob(&self) -> [u8; 2 + NG * 4] {
+        let mut b = [0u8; 2 + NG * 4];
+        b[1 + NG * 4] = self.hap + 1;
         b[0] = MAGIC;
-        for i in 0..6 {
+        for i in 0..NG {
             b[1 + i * 4..5 + i * 4].copy_from_slice(&self.best[i].to_le_bytes());
         }
         b
@@ -119,7 +141,10 @@ impl App {
             2 => Cur::Bottle(Bottle::new(seed, best)),
             3 => Cur::Dice(Dice::new(seed, best)),
             4 => Cur::G2048(G2048::new(seed, best)),
-            _ => Cur::Ttt(Ttt::new(seed, best)),
+            5 => Cur::Ttt(Ttt::new(seed, best)),
+            6 => Cur::Flappy(Flappy::new(seed, best)),
+            7 => Cur::Chess(Chess::new(seed, best)),
+            _ => Cur::Sudoku(Sudoku::new(seed, best)),
         });
         self.idx = i;
         self.need_full = true;
@@ -143,8 +168,11 @@ impl App {
             let ev = each!(c, g => g.touch(x, y, down));
             return self.note(out(ev));
         }
-        if down && y >= ROW0 && y < ROW0 + ROWH * 6 {
-            let i = ((y - ROW0) / ROWH) as usize;
+        if down && y >= ROW0 && y < ROW0 + ROWH * VISIBLE as i32 {
+            let i = self.top + ((y - ROW0) / ROWH) as usize;
+            if i >= NR {
+                return Out::default();
+            }
             self.sel = i;
             self.launch(i);
             return Out { haptic: Some(TICK), redraw: true, ..Out::default() };
@@ -157,7 +185,12 @@ impl App {
             let ev = each!(c, g => g.crown(d));
             return self.note(out(ev));
         }
-        self.sel = (self.sel as i32 + d.signum() + 6) as usize % 6;
+        self.sel = (self.sel as i32 + d.signum() + NR as i32) as usize % NR;
+        if self.sel < self.top {
+            self.top = self.sel;
+        } else if self.sel >= self.top + VISIBLE {
+            self.top = self.sel + 1 - VISIBLE;
+        }
         Out { haptic: Some(TICK), redraw: true, ..Out::default() }
     }
 
@@ -188,8 +221,18 @@ impl App {
         }
         clear(s);
         txt(s, C, 40, "GAMES", 4, 3, RED);
-        for (i, n) in NAMES.iter().enumerate() {
-            let y = ROW0 + ROWH * i as i32 + 14;
+        if self.top > 0 {
+            for k in 0..3 {
+                dot(s, C - 10 + k * 10, 80 + (k - 1).abs() * 4, 5, GREY);
+            }
+        }
+        if self.top + VISIBLE < NR {
+            for k in 0..3 {
+                dot(s, C - 10 + k * 10, 432 - (k - 1).abs() * 4, 5, GREY);
+            }
+        }
+        for (i, n) in NAMES.iter().enumerate().skip(self.top).take(VISIBLE) {
+            let y = ROW0 + ROWH * (i - self.top) as i32 + 14;
             let on = i == self.sel;
             txt(s, C, y, n, 3, 2, if on { WHITE } else { MID });
             if on {
@@ -206,17 +249,20 @@ mod tests {
     #[test]
     fn scores_roundtrip_through_the_blob() {
         let mut a = App::new(&[]);
-        a.best = [1, 2, 3, 4, 5, 6];
+        a.best = [1, 2, 3, 4, 5, 6, 7, 8, 9];
         let b = a.blob();
-        assert_eq!(App::new(&b).best, [1, 2, 3, 4, 5, 6]);
-        assert_eq!(App::new(&[9, 9, 9]).best, [0; 6]);
+        assert_eq!(App::new(&b).best, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert_eq!(App::new(&[9, 9, 9]).best, [0; NG]);
+        // a v5 save (six scores, 25 bytes) still loads
+        assert_eq!(App::new(&b[..25]).best, [1, 2, 3, 4, 5, 6, 0, 0, 0]);
     }
 
     #[test]
     fn hub_launches_every_game_and_back_returns() {
-        for i in 0..6 {
+        for i in 0..NG as i32 {
             let mut a = App::new(&[]);
-            let o = a.touch(233, ROW0 + ROWH * i + 20, true);
+            a.top = if i >= 6 { NG - VISIBLE } else { 0 };
+            let o = a.touch(233, ROW0 + ROWH * (i - a.top as i32) + 20, true);
             assert!(o.redraw && a.in_game() && a.idx == i as usize);
             let o = a.back();
             assert!(!o.exit && !a.in_game());
@@ -225,6 +271,21 @@ mod tests {
         assert!(a.back().exit);
         assert!(!a.touch(233, 20, true).redraw); // title area does nothing
     }
+
+    #[test]
+    fn crown_scrolls_the_list_to_every_game() {
+        let mut a = App::new(&[]);
+        for _ in 0..NG - 1 {
+            a.crown(1);
+        }
+        assert_eq!(a.sel, NG - 1);
+        assert_eq!(a.top, NG - VISIBLE);
+        a.crown(1);
+        assert_eq!((a.sel, a.top), (0, 0));
+        a.crown(-1);
+        assert_eq!(a.sel, NG - 1);
+    }
+
 
     #[test]
     fn high_score_is_kept_and_saved_on_game_over() {
